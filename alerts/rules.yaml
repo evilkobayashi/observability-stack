@@ -1,0 +1,40 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: flask-app-alerts
+  namespace: monitoring
+  labels:
+    release: prometheus
+spec:
+  groups:
+    - name: flask-app
+      interval: 30s
+      rules:
+        - alert: FlaskAppDown
+          expr: up{job="flask-app"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Flask app is down"
+            description: "Flask app has been unreachable for more than 1 minute."
+
+        - alert: HighCPUUsage
+          expr: |
+            100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))) > 80
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High CPU usage"
+            description: "CPU usage has been above 80% for 2 minutes."
+
+        - alert: PodCrashLooping
+          expr: |
+            rate(kube_pod_container_status_restarts_total{namespace="flask-app"}[5m]) > 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Pod is crash-looping"
+            description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} is restarting frequently."
